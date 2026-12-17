@@ -93,7 +93,13 @@ abstract class RinkoComics :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaUrl = getMangaUrl(manga)
-        val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
+        // The site serves comic pages from its own page cache (x-rinko-cache), which can hold an
+        // outdated chapter list: paid chapters without their lock markers, or an expired nonce.
+        // Any query parameter makes it bypass that cache.
+        val freshUrl = mangaUrl.toHttpUrl().newBuilder()
+            .addQueryParameter("nocache", System.currentTimeMillis().toString())
+            .build()
+        val document = client.get(freshUrl, Fetch.DOCUMENT).asJsoup()
         val updatedManga = parseMangaDetails(document).apply { url = manga.url }
 
         if (!fetchChapters) return SMangaUpdate(updatedManga, chapters)
